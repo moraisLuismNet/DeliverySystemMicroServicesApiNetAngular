@@ -1,0 +1,177 @@
+services:
+  deliverysystemmicroservicesapi:
+    build:
+      context: ./DeliverySystemMicroServicesApiNet
+      dockerfile: Dockerfile.microservices
+      target: final-restaurants
+    ports:
+      - "5265:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - DatabaseSettings__Provider=SqlServer
+      - DatabaseSettings__ConnectionStrings__SqlServer=Server=sqlserver;Database=RestaurantsDB;User=sa;Password=YourStrongPassword123!;TrustServerCertificate=True;MultipleActiveResultSets=True
+      - OpenWA__BaseUrl=http://host.docker.internal:2785/api
+      - OpenWA__ApiKey=owa_k1_3b8d48bfb7bb52b07ba68f4f6863f3c5f8afa8c7437799f2779551c0637c538e
+    depends_on:
+      - sqlserver
+    networks:
+      - deliverysystemmicroservicesnet
+
+  deliverysystemmicroservicesangular:
+    build:
+      context: ./DeliverySystemMicroServicesAngular
+      dockerfile: Dockerfile
+    ports:
+      - "4200:80"
+    environment:
+      - NODE_ENV=development
+    depends_on:
+      - deliverysystemmicroservicesapi
+    networks:
+      - deliverysystemmicroservicesnet
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - SA_PASSWORD=YourStrongPassword123!
+      - ACCEPT_EULA=Y
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      - deliverysystemmicroservicesnet
+
+  # ──────────────────────────────────────────────
+  # Microservices
+  # ──────────────────────────────────────────────
+  restaurantsmicroservice:
+    build:
+      context: ./DeliverySystemMicroServicesApiNet
+      dockerfile: Dockerfile.microservices
+      target: final-restaurants
+    ports:
+      - "5001:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - DatabaseSettings__Provider=SqlServer
+      - DatabaseSettings__ConnectionStrings__SqlServer=Server=sqlserver;Database=RestaurantsDB;User=sa;Password=YourStrongPassword123!;TrustServerCertificate=True;MultipleActiveResultSets=True
+      - Microservices__OpenWA=http://host.docker.internal:2785
+      - Microservices__OpenWAApiKey=owa_k1_3b8d48bfb7bb52b07ba68f4f6863f3c5f8afa8c7437799f2779551c0637c538e
+    depends_on:
+      - sqlserver
+    networks:
+      - deliverysystemmicroservicesnet
+
+  cartmicroservice:
+    build:
+      context: ./DeliverySystemMicroServicesApiNet
+      dockerfile: Dockerfile.microservices
+      target: final-cart
+    ports:
+      - "5002:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - DatabaseSettings__Provider=SqlServer
+      - DatabaseSettings__ConnectionStrings__SqlServer=Server=sqlserver;Database=CartDB;User=sa;Password=YourStrongPassword123!;TrustServerCertificate=True;MultipleActiveResultSets=True
+      - Microservices__RestaurantsApi=http://restaurantsmicroservice:80
+      - Microservices__NotificationApi=http://notificationmicroservice:80
+      - Microservices__OrdersApi=http://ordersmicroservice:80
+      - Microservices__PaymentApi=http://paymentmicroservice:80
+      - Microservices__OpenWA=http://host.docker.internal:2785
+      - Microservices__OpenWAApiKey=owa_k1_3b8d48bfb7bb52b07ba68f4f6863f3c5f8afa8c7437799f2779551c0637c538e
+    depends_on:
+      - sqlserver
+    networks:
+      - deliverysystemmicroservicesnet
+
+  ordersmicroservice:
+    build:
+      context: ./DeliverySystemMicroServicesApiNet
+      dockerfile: Dockerfile.microservices
+      target: final-orders
+    ports:
+      - "5003:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - DatabaseSettings__Provider=SqlServer
+      - DatabaseSettings__ConnectionStrings__SqlServer=Server=sqlserver;Database=OrdersDB;User=sa;Password=YourStrongPassword123!;TrustServerCertificate=True;MultipleActiveResultSets=True
+      - Microservices__EmailSendingApi=http://notificationmicroservice:80
+      - Microservices__UsersApi=http://usersmanagementmicroservice:80
+      - Microservices__OpenWA=http://host.docker.internal:2785
+      - Microservices__OpenWAApiKey=owa_k1_3b8d48bfb7bb52b07ba68f4f6863f3c5f8afa8c7437799f2779551c0637c538e
+    depends_on:
+      - sqlserver
+    networks:
+      - deliverysystemmicroservicesnet
+
+  paymentmicroservice:
+    build:
+      context: ./DeliverySystemMicroServicesApiNet
+      dockerfile: Dockerfile.microservices
+      target: final-payment
+    ports:
+      - "5004:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - Microservices__OrdersApi=http://ordersmicroservice:80
+      - Microservices__NotificationApi=http://notificationmicroservice:80
+      - Microservices__OpenWA=http://host.docker.internal:2785
+      - Microservices__OpenWAApiKey=owa_k1_3b8d48bfb7bb52b07ba68f4f6863f3c5f8afa8c7437799f2779551c0637c538e
+    depends_on:
+      - sqlserver
+    networks:
+      - deliverysystemmicroservicesnet
+
+  usersmanagementmicroservice:
+    build:
+      context: ./DeliverySystemMicroServicesApiNet
+      dockerfile: Dockerfile.microservices
+      target: final-users
+    ports:
+      - "5005:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - DatabaseSettings__Provider=SqlServer
+      - DatabaseSettings__ConnectionStrings__SqlServer=Server=sqlserver;Database=UsersDB;User=sa;Password=YourStrongPassword123!;TrustServerCertificate=True;MultipleActiveResultSets=True
+      - Microservices__OpenWA=http://host.docker.internal:2785
+      - Microservices__OpenWAApiKey=owa_k1_3b8d48bfb7bb52b07ba68f4f6863f3c5f8afa8c7437799f2779551c0637c538e
+    depends_on:
+      - sqlserver
+    networks:
+      - deliverysystemmicroservicesnet
+
+  notificationmicroservice:
+    build:
+      context: ./DeliverySystemMicroServicesApiNet
+      dockerfile: Dockerfile.microservices
+      target: final-notification
+    ports:
+      - "5006:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - DatabaseSettings__Provider=SqlServer
+      - DatabaseSettings__ConnectionStrings__SqlServer=Server=sqlserver;Database=NotificationDB;User=sa;Password=YourStrongPassword123!;TrustServerCertificate=True;MultipleActiveResultSets=True
+      - WhatsAppConfiguration__BaseUrl=http://host.docker.internal:2785/api
+      - WhatsAppConfiguration__ApiKey=owa_k1_3b8d48bfb7bb52b07ba68f4f6863f3c5f8afa8c7437799f2779551c0637c538e
+      - WhatsAppConfiguration__SessionId=luis-at-mail-dot-com
+      - Microservices__OpenWA=http://host.docker.internal:2785
+      - Microservices__OpenWAApiKey=owa_k1_3b8d48bfb7bb52b07ba68f4f6863f3c5f8afa8c7437799f2779551c0637c538e
+    depends_on:
+      - sqlserver
+    networks:
+      - deliverysystemmicroservicesnet
+
+volumes:
+  sqlserver_data:
+
+networks:
+  deliverysystemmicroservicesnet:
+    driver: bridge

@@ -1,0 +1,51 @@
+import { Injectable } from "@angular/core";
+import { Router } from "@angular/router";
+import { IUserSession } from "../interfaces/login.interface";
+import { jwtDecode } from "jwt-decode";
+
+@Injectable({
+  providedIn: "root",
+})
+export class AuthGuard {
+  constructor(private router: Router) {}
+
+  getRole(): string {
+    const userData = sessionStorage.getItem("user");
+    if (userData) {
+      const user: IUserSession = JSON.parse(userData);
+      return user.role || "";
+    }
+    return "";
+  }
+
+  isLoggedIn(): boolean {
+    return !!sessionStorage.getItem("user");
+  }
+
+  getUserEmail(): string {
+    const infoUser = sessionStorage.getItem("user");
+    if (infoUser) {
+      const userInfo: IUserSession = JSON.parse(infoUser);
+      return userInfo.email;
+    }
+    return "";
+  }
+
+  getUserName(): string {
+    const infoUser = sessionStorage.getItem("user");
+    if (infoUser) {
+      const userInfo: IUserSession = JSON.parse(infoUser);
+      return userInfo.name;
+    }
+    return "";
+  }
+
+  getToken(): string {
+    const infoUser = sessionStorage.getItem("user");
+    if (infoUser) {
+      const userInfo: IUserSession = JSON.parse(infoUser);
+      return userInfo.token;
+    }
+    return "";
+  }
+}

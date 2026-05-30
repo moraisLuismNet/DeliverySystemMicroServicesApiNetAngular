@@ -1,0 +1,186 @@
+# === SHARED RESTORE STAGE ===
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS restore
+WORKDIR /src
+ENV NUGET_XMLDOC_MODE=off
+
+RUN apt-get update -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=3 -y && \
+    apt-get install -y --no-install-recommends ca-certificates curl && \
+    update-ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY NuGet.config .
+
+# Copy ALL csproj files for layer caching
+COPY RestaurantsMicroServiceApiNet/RestaurantsMicroServiceApiNet.Api/RestaurantsMicroServiceApiNet.csproj RestaurantsMicroServiceApiNet/RestaurantsMicroServiceApiNet.Api/
+COPY RestaurantsMicroServiceApiNet/RestaurantsMicroServiceApiNet.Application/RestaurantsMicroServiceApiNet.Application.csproj RestaurantsMicroServiceApiNet/RestaurantsMicroServiceApiNet.Application/
+COPY RestaurantsMicroServiceApiNet/RestaurantsMicroServiceApiNet.Domain/RestaurantsMicroServiceApiNet.Domain.csproj RestaurantsMicroServiceApiNet/RestaurantsMicroServiceApiNet.Domain/
+COPY RestaurantsMicroServiceApiNet/RestaurantsMicroServiceApiNet.Infrastructure/RestaurantsMicroServiceApiNet.Infrastructure.csproj RestaurantsMicroServiceApiNet/RestaurantsMicroServiceApiNet.Infrastructure/
+
+COPY CartMicroServiceApiNet/CartMicroServiceApiNet.Api/CartMicroServiceApiNet.csproj CartMicroServiceApiNet/CartMicroServiceApiNet.Api/
+COPY CartMicroServiceApiNet/CartMicroServiceApiNet.Application/CartMicroServiceApiNet.Application.csproj CartMicroServiceApiNet/CartMicroServiceApiNet.Application/
+COPY CartMicroServiceApiNet/CartMicroServiceApiNet.Domain/CartMicroServiceApiNet.Domain.csproj CartMicroServiceApiNet/CartMicroServiceApiNet.Domain/
+COPY CartMicroServiceApiNet/CartMicroServiceApiNet.Infrastructure/CartMicroServiceApiNet.Infrastructure.csproj CartMicroServiceApiNet/CartMicroServiceApiNet.Infrastructure/
+
+COPY OrdersMicroServiceApiNet/OrdersMicroServiceApiNet.Api/OrdersMicroServiceApiNet.csproj OrdersMicroServiceApiNet/OrdersMicroServiceApiNet.Api/
+COPY OrdersMicroServiceApiNet/OrdersMicroServiceApiNet.Application/OrdersMicroServiceApiNet.Application.csproj OrdersMicroServiceApiNet/OrdersMicroServiceApiNet.Application/
+COPY OrdersMicroServiceApiNet/OrdersMicroServiceApiNet.Domain/OrdersMicroServiceApiNet.Domain.csproj OrdersMicroServiceApiNet/OrdersMicroServiceApiNet.Domain/
+COPY OrdersMicroServiceApiNet/OrdersMicroServiceApiNet.Infrastructure/OrdersMicroServiceApiNet.Infrastructure.csproj OrdersMicroServiceApiNet/OrdersMicroServiceApiNet.Infrastructure/
+
+COPY PaymentMicroServiceApiNet/PaymentMicroServiceApiNet.Api/PaymentMicroServiceApiNet.csproj PaymentMicroServiceApiNet/PaymentMicroServiceApiNet.Api/
+COPY PaymentMicroServiceApiNet/PaymentMicroServiceApiNet.Application/PaymentMicroServiceApiNet.Application.csproj PaymentMicroServiceApiNet/PaymentMicroServiceApiNet.Application/
+COPY PaymentMicroServiceApiNet/PaymentMicroServiceApiNet.Domain/PaymentMicroServiceApiNet.Domain.csproj PaymentMicroServiceApiNet/PaymentMicroServiceApiNet.Domain/
+COPY PaymentMicroServiceApiNet/PaymentMicroServiceApiNet.Infrastructure/PaymentMicroServiceApiNet.Infrastructure.csproj PaymentMicroServiceApiNet/PaymentMicroServiceApiNet.Infrastructure/
+
+COPY UsersManagementMicroServiceApiNet/UsersManagementMicroServiceApiNet.Api/UsersManagementMicroServiceApiNet.csproj UsersManagementMicroServiceApiNet/UsersManagementMicroServiceApiNet.Api/
+COPY UsersManagementMicroServiceApiNet/UsersManagementMicroServiceApiNet.Application/UsersManagementMicroServiceApiNet.Application.csproj UsersManagementMicroServiceApiNet/UsersManagementMicroServiceApiNet.Application/
+COPY UsersManagementMicroServiceApiNet/UsersManagementMicroServiceApiNet.Domain/UsersManagementMicroServiceApiNet.Domain.csproj UsersManagementMicroServiceApiNet/UsersManagementMicroServiceApiNet.Domain/
+COPY UsersManagementMicroServiceApiNet/UsersManagementMicroServiceApiNet.Infrastructure/UsersManagementMicroServiceApiNet.Infrastructure.csproj UsersManagementMicroServiceApiNet/UsersManagementMicroServiceApiNet.Infrastructure/
+
+COPY NotificationMicroServiceApiNet/NotificationMicroServiceApiNet.Api/NotificationMicroServiceApiNet.csproj NotificationMicroServiceApiNet/NotificationMicroServiceApiNet.Api/
+COPY NotificationMicroServiceApiNet/NotificationMicroServiceApiNet.Application/NotificationMicroServiceApiNet.Application.csproj NotificationMicroServiceApiNet/NotificationMicroServiceApiNet.Application/
+COPY NotificationMicroServiceApiNet/NotificationMicroServiceApiNet.Domain/NotificationMicroServiceApiNet.Domain.csproj NotificationMicroServiceApiNet/NotificationMicroServiceApiNet.Domain/
+COPY NotificationMicroServiceApiNet/NotificationMicroServiceApiNet.Infrastructure/NotificationMicroServiceApiNet.Infrastructure.csproj NotificationMicroServiceApiNet/NotificationMicroServiceApiNet.Infrastructure/
+
+# Restore ALL projects in a single layer
+RUN for i in 1 2 3 4 5; do \
+        dotnet restore RestaurantsMicroServiceApiNet/RestaurantsMicroServiceApiNet.Api/RestaurantsMicroServiceApiNet.csproj && \
+        dotnet restore CartMicroServiceApiNet/CartMicroServiceApiNet.Api/CartMicroServiceApiNet.csproj && \
+        dotnet restore OrdersMicroServiceApiNet/OrdersMicroServiceApiNet.Api/OrdersMicroServiceApiNet.csproj && \
+        dotnet restore PaymentMicroServiceApiNet/PaymentMicroServiceApiNet.Api/PaymentMicroServiceApiNet.csproj && \
+        dotnet restore UsersManagementMicroServiceApiNet/UsersManagementMicroServiceApiNet.Api/UsersManagementMicroServiceApiNet.csproj && \
+        dotnet restore NotificationMicroServiceApiNet/NotificationMicroServiceApiNet.Api/NotificationMicroServiceApiNet.csproj && \
+        break; \
+        sleep 15; \
+    done
+
+# ============================================================
+# RESTAURANTS MICROSERVICE
+# ============================================================
+FROM restore AS build-restaurants
+COPY . .
+WORKDIR /src/RestaurantsMicroServiceApiNet/RestaurantsMicroServiceApiNet.Api
+RUN dotnet build RestaurantsMicroServiceApiNet.csproj -c Release -o /app/build
+
+FROM build-restaurants AS publish-restaurants
+RUN dotnet publish RestaurantsMicroServiceApiNet.csproj -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final-restaurants
+WORKDIR /app
+USER root
+RUN apt-get update -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=3 && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+USER app
+COPY --from=publish-restaurants /app/publish .
+ENV ASPNETCORE_URLS=http://+:80
+ENV ASPNETCORE_ENVIRONMENT=Production
+EXPOSE 80
+ENTRYPOINT ["dotnet", "RestaurantsMicroServiceApiNet.dll"]
+
+# ============================================================
+# CART MICROSERVICE
+# ============================================================
+FROM restore AS build-cart
+COPY . .
+WORKDIR /src/CartMicroServiceApiNet/CartMicroServiceApiNet.Api
+RUN dotnet build CartMicroServiceApiNet.csproj -c Release -o /app/build
+
+FROM build-cart AS publish-cart
+RUN dotnet publish CartMicroServiceApiNet.csproj -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final-cart
+WORKDIR /app
+USER root
+RUN apt-get update -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=3 && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+USER app
+COPY --from=publish-cart /app/publish .
+ENV ASPNETCORE_URLS=http://+:80
+ENV ASPNETCORE_ENVIRONMENT=Production
+EXPOSE 80
+ENTRYPOINT ["dotnet", "CartMicroServiceApiNet.dll"]
+
+# ============================================================
+# ORDERS MICROSERVICE
+# ============================================================
+FROM restore AS build-orders
+COPY . .
+WORKDIR /src/OrdersMicroServiceApiNet/OrdersMicroServiceApiNet.Api
+RUN dotnet build OrdersMicroServiceApiNet.csproj -c Release -o /app/build
+
+FROM build-orders AS publish-orders
+RUN dotnet publish OrdersMicroServiceApiNet.csproj -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final-orders
+WORKDIR /app
+USER root
+RUN apt-get update -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=3 && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+USER app
+COPY --from=publish-orders /app/publish .
+ENV ASPNETCORE_URLS=http://+:80
+ENV ASPNETCORE_ENVIRONMENT=Production
+EXPOSE 80
+ENTRYPOINT ["dotnet", "OrdersMicroServiceApiNet.dll"]
+
+# ============================================================
+# PAYMENT MICROSERVICE
+# ============================================================
+FROM restore AS build-payment
+COPY . .
+WORKDIR /src/PaymentMicroServiceApiNet/PaymentMicroServiceApiNet.Api
+RUN dotnet build PaymentMicroServiceApiNet.csproj -c Release -o /app/build
+
+FROM build-payment AS publish-payment
+RUN dotnet publish PaymentMicroServiceApiNet.csproj -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final-payment
+WORKDIR /app
+USER root
+RUN apt-get update -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=3 && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+USER app
+COPY --from=publish-payment /app/publish .
+ENV ASPNETCORE_URLS=http://+:80
+ENV ASPNETCORE_ENVIRONMENT=Production
+EXPOSE 80
+ENTRYPOINT ["dotnet", "PaymentMicroServiceApiNet.dll"]
+
+# ============================================================
+# USERS MANAGEMENT MICROSERVICE
+# ============================================================
+FROM restore AS build-users
+COPY . .
+WORKDIR /src/UsersManagementMicroServiceApiNet/UsersManagementMicroServiceApiNet.Api
+RUN dotnet build UsersManagementMicroServiceApiNet.csproj -c Release -o /app/build
+
+FROM build-users AS publish-users
+RUN dotnet publish UsersManagementMicroServiceApiNet.csproj -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final-users
+WORKDIR /app
+USER root
+RUN apt-get update -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=3 && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+USER app
+COPY --from=publish-users /app/publish .
+ENV ASPNETCORE_URLS=http://+:80
+ENV ASPNETCORE_ENVIRONMENT=Production
+EXPOSE 80
+ENTRYPOINT ["dotnet", "UsersManagementMicroServiceApiNet.dll"]
+
+# ============================================================
+# NOTIFICATION MICROSERVICE
+# ============================================================
+FROM restore AS build-notification
+COPY . .
+WORKDIR /src/NotificationMicroServiceApiNet/NotificationMicroServiceApiNet.Api
+RUN dotnet build NotificationMicroServiceApiNet.csproj -c Release -o /app/build
+
+FROM build-notification AS publish-notification
+RUN dotnet publish NotificationMicroServiceApiNet.csproj -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final-notification
+WORKDIR /app
+USER root
+RUN apt-get update -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=3 && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+USER app
+COPY --from=publish-notification /app/publish .
+ENV ASPNETCORE_URLS=http://+:80
+ENV ASPNETCORE_ENVIRONMENT=Production
+EXPOSE 80
+ENTRYPOINT ["dotnet", "NotificationMicroServiceApiNet.dll"]
